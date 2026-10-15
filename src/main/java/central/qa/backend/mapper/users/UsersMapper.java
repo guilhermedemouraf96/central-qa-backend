@@ -4,8 +4,11 @@ import java.time.LocalDateTime;
 
 import org.springframework.stereotype.Component;
 
+import central.qa.backend.dto.DataApiResponseDTO;
 import central.qa.backend.dto.users.CreateUsersRequestDTO;
-import central.qa.backend.dto.users.CreateUsersResponseDTO;
+import central.qa.backend.dto.users.UserDataDTO;
+import central.qa.backend.dto.users.UserResponseWrapper;
+import central.qa.backend.dto.users.UserTransactionStatusDTO;
 import central.qa.backend.entity.users.Users;
 
 @Component 
@@ -23,27 +26,45 @@ public class UsersMapper {
         users.setEmail(dto.email());
         users.setPassword(dto.password());
         users.setIsActive(true);
-        users.setIsAdmin(dto.isAdmin());
+        users.setIsAdmin(false);
         users.setJobId(dto.jobId());
         users.setCreatedAt(now);
-        users.setUpdatedAt(now);
+        users.setUpdatedAt(null);
         return users;
     }
 
-    public CreateUsersResponseDTO toDTO(Users users) {
-        if (users == null) {
+    public UserResponseWrapper toResponseDTO(Users users) {
+        if(users == null) {
             return null;
         }
 
-        return new CreateUsersResponseDTO(
+        UserTransactionStatusDTO statusDTO = new UserTransactionStatusDTO();
+        statusDTO.setStatus(true);
+        statusDTO.setId(users.getId());
+        UserResponseWrapper responseWrapper = new UserResponseWrapper();
+        responseWrapper.setResponse(statusDTO);
+        return responseWrapper;
+    }
+
+    public UserDataDTO toUserDataDTO(Users users) {
+        return new UserDataDTO(
                 users.getId(),
                 users.getName(),
                 users.getEmail(),
                 users.getIsActive(),
                 users.getIsAdmin(),
                 users.getJobId(),
-                users.getCreatedAt()
-        );
+                users.getCreatedAt().toString(),
+                users.getUpdatedAt() != null ? users.getUpdatedAt().toString() : null);
     }
 
+    public DataApiResponseDTO<UserDataDTO> toUserResponseDTO(Users users) {
+        return toApiResponseDTO(toUserDataDTO(users));
+    }
+
+    public <T> DataApiResponseDTO<T> toApiResponseDTO(T data) {
+        UserTransactionStatusDTO statusDTO = new UserTransactionStatusDTO();
+        statusDTO.setStatus(true);
+        return new DataApiResponseDTO<>(statusDTO, data);
+    }
 }

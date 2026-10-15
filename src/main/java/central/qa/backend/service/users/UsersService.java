@@ -1,13 +1,21 @@
 package central.qa.backend.service.users;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import central.qa.backend.dto.DataApiResponseDTO;
 import central.qa.backend.dto.users.CreateUsersRequestDTO;
-import central.qa.backend.dto.users.CreateUsersResponseDTO;
+import central.qa.backend.dto.users.UserDataDTO;
+import central.qa.backend.dto.users.UserResponseWrapper;
 import central.qa.backend.entity.users.Users;
+import central.qa.backend.exception.ConflitoException;
+import central.qa.backend.exception.EntidadeNaoProcessavelException;
 import central.qa.backend.mapper.users.UsersMapper;
 import central.qa.backend.repository.users.UsersRepository;
+
 
 @Service 
 public class UsersService {
@@ -24,16 +32,54 @@ public class UsersService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    public CreateUsersResponseDTO cadastrarUsuario(CreateUsersRequestDTO requestDTO) {
-        //1 - Instanciar um objeto Users a partir do DTO usando o mapper
+    public UserResponseWrapper cadastrarUsuario(CreateUsersRequestDTO requestDTO) throws Exception {
+        if (usersRepository.existsByEmail(requestDTO.email())) {
+            throw new ConflitoException("Email inserido já cadastrado");
+        }
+
         Users usuario = usersMapper.toEntity(requestDTO);
-        //2 - Criptografar a senha usando o PasswordEncoder
-        String senhaCriptografada = passwordEncoder.encode(requestDTO.password());
-        usuario.setPassword(senhaCriptografada);
-        //3 - Salvar o usuário no banco de dados
-        Users usuarioSalvo = usersRepository.save(usuario);
-        //4 - Retornar o DTO de resposta usando o mapper
-        return usersMapper.toDTO(usuarioSalvo);
+        usuario.setPassword(passwordEncoder.encode(requestDTO.password()));
+        
+        return usersMapper.toResponseDTO(usersRepository.save(usuario));
+    }
+
+    public DataApiResponseDTO<List<UserDataDTO>> listarTodosUsuarios() throws Exception {
+        List<Users> usuarios = usersRepository.findAll();
+        if (usuarios.isEmpty()) {
+            throw new EntidadeNaoProcessavelException("Nenhum usuário encontrado");
+        }
+        List<UserDataDTO> usuariosDTO = usuarios.stream()
+                .map(usersMapper::toUserDataDTO)
+                .toList();
+        return usersMapper.toApiResponseDTO(usuariosDTO);
+    }
+
+    public DataApiResponseDTO<UserDataDTO> listarUsuarioPorId(Long id) throws Exception {
+        Users usuario = usersRepository.findById(id)
+                .orElseThrow(() -> new EntidadeNaoProcessavelException("Nenhum usuário encontrado com o ID: " + id));
+        return usersMapper.toUserResponseDTO(usuario);
+    }
+
+    public DataApiResponseDTO<UserDataDTO> atualizarUsuario(Long id, CreateUsersRequestDTO requestDTO) throws Exception {
+        Users usuario = usersRepository.findById(id)
+                .orElseThrow(() -> new EntidadeNaoProcessavelException("Nenhum usuário encontrado com o ID: " + id));
+        
+        // Validação de e-mail única e corrigida para não dar conflito com o próprio usuário
+        usersRepository.findByEmail(requestDTO.email()).ifPresent(usuarioExistente -> {
+            if (!usuarioExistente.getId().equals(id)) {
+                throw new ConflitoException("Email inserido já cadastrado por outro usuário");
+            }
+        });
+
+        LocalDateTime now = LocalDateTime.now();
+        // Atualiza a entidade existente
+        usuario.setName(requestDTO.name());
+        usuario.setEmail(requestDTO.email());
+        usuario.setJobId(requestDTO.jobId());
+        usuario.setPassword(passwordEncoder.encode(requestDTO.password()));
+        usuario.setUpdatedAt(now);
+
+        return usersMapper.toUserResponseDTO(usersRepository.save(usuario));
     }
 
 }

@@ -16,8 +16,16 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.POST, "/auth/users/create").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/auth/users/list", "/auth/users/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/auth/users").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/auth/users/list/*").permitAll()
+                        .requestMatchers(HttpMethod.PUT, "/auth/users/update/*").permitAll()
+                        .requestMatchers(HttpMethod.PUT, "/auth/users/update").permitAll()
                         .anyRequest().authenticated())
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/auth/users/create"));
+
+                .csrf(csrf -> csrf.ignoringRequestMatchers(
+                        "/auth/users/create",
+                        "/auth/users/update/**"));
 
         return http.build();
     }
