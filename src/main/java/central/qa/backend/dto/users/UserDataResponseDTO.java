@@ -9,7 +9,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class UserDataDTO {
+public class UserDataResponseDTO {
     private Long id;
     private String name;
     private String email;

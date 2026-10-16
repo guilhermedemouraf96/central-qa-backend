@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
-public record CreateUsersRequestDTO(
+public record UserRequestDTO(
 @NotBlank(message = "Insira um nome válido")
     @Size(min = 3, max = 100, message = "O nome deve ter no mínimo 3 caracteres e no máximo 100 caracteres")
     String name,

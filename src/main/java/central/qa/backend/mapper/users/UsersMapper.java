@@ -5,17 +5,17 @@ import java.time.LocalDateTime;
 import org.springframework.stereotype.Component;
 
 import central.qa.backend.dto.DataApiResponseDTO;
-import central.qa.backend.dto.users.CreateUsersRequestDTO;
-import central.qa.backend.dto.users.UserDataDTO;
-import central.qa.backend.dto.users.UserResponseWrapper;
-import central.qa.backend.dto.users.UserTransactionStatusDTO;
+import central.qa.backend.dto.ResponseTransactionStatusDTO;
+import central.qa.backend.dto.ResponseWrapperDTO;
+import central.qa.backend.dto.users.UserRequestDTO;
+import central.qa.backend.dto.users.UserDataResponseDTO;
 import central.qa.backend.entity.users.Users;
 
 @Component 
 public class UsersMapper {
 
 
-    public Users toEntity(CreateUsersRequestDTO dto) {
+    public Users toEntity(UserRequestDTO dto) {
         if (dto == null) {
             return null;
         }
@@ -33,21 +33,21 @@ public class UsersMapper {
         return users;
     }
 
-    public UserResponseWrapper toResponseDTO(Users users) {
+    public ResponseWrapperDTO toResponseDTO(Users users) {
         if(users == null) {
             return null;
         }
 
-        UserTransactionStatusDTO statusDTO = new UserTransactionStatusDTO();
+        ResponseTransactionStatusDTO statusDTO = new ResponseTransactionStatusDTO();
         statusDTO.setStatus(true);
         statusDTO.setId(users.getId());
-        UserResponseWrapper responseWrapper = new UserResponseWrapper();
+        ResponseWrapperDTO responseWrapper = new ResponseWrapperDTO();
         responseWrapper.setResponse(statusDTO);
         return responseWrapper;
     }
 
-    public UserDataDTO toUserDataDTO(Users users) {
-        return new UserDataDTO(
+    public UserDataResponseDTO toUserDataDTO(Users users) {
+        return new UserDataResponseDTO(
                 users.getId(),
                 users.getName(),
                 users.getEmail(),
@@ -58,12 +58,12 @@ public class UsersMapper {
                 users.getUpdatedAt() != null ? users.getUpdatedAt().toString() : null);
     }
 
-    public DataApiResponseDTO<UserDataDTO> toUserResponseDTO(Users users) {
+    public DataApiResponseDTO<UserDataResponseDTO> toUserResponseDTO(Users users) {
         return toApiResponseDTO(toUserDataDTO(users));
     }
 
     public <T> DataApiResponseDTO<T> toApiResponseDTO(T data) {
-        UserTransactionStatusDTO statusDTO = new UserTransactionStatusDTO();
+        ResponseTransactionStatusDTO statusDTO = new ResponseTransactionStatusDTO();
         statusDTO.setStatus(true);
         return new DataApiResponseDTO<>(statusDTO, data);
     }

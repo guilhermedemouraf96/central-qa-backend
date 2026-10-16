@@ -10,7 +10,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import central.qa.backend.dto.DataApiResponseDTO;
-import central.qa.backend.dto.users.UserDataDTO;
+import central.qa.backend.dto.users.UserDataResponseDTO;
 import central.qa.backend.entity.users.Users;
 
 class UsersMapperTest {
@@ -19,7 +19,7 @@ class UsersMapperTest {
     @Test
     void listResponseContainsStatusOnceAndUsersInData() throws Exception {
         LocalDateTime createdAt = LocalDateTime.parse("2026-10-14T20:05:18.921689");
-        List<UserDataDTO> users = List.of(
+        List<UserDataResponseDTO> users = List.of(
                 usersMapper.toUserDataDTO(Users.builder()
                         .id(7L)
                         .name("Guilherme")
@@ -40,7 +40,7 @@ class UsersMapperTest {
                         .createdAt(createdAt)
                         .updatedAt(createdAt)
                         .build()));
-        DataApiResponseDTO<List<UserDataDTO>> response = usersMapper.toApiResponseDTO(users);
+        DataApiResponseDTO<List<UserDataResponseDTO>> response = usersMapper.toApiResponseDTO(users);
 
         assertTrue(response.getResponse().isStatus());
         assertNull(response.getResponse().getId());

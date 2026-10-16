@@ -44,7 +44,7 @@ public class Users {
     @Column(name = "job_id", nullable = true)
     private Long jobId;
 
-    @Column(name = "created_at", nullable = false, updatable = false) // updatable evita que mude no update
+    @Column(name = "created_at", nullable = false, updatable = false) 
     private LocalDateTime createdAt;
 
     @Column(name = "updated_at")

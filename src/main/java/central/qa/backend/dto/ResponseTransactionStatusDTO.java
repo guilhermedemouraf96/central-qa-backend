@@ -1,9 +1,9 @@
-package central.qa.backend.dto.users;
+package central.qa.backend.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class UserTransactionStatusDTO {
+public class ResponseTransactionStatusDTO {
 
     private boolean status;
 
