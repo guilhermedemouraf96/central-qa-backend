@@ -9,8 +9,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 import io.swagger.v3.oas.models.OpenAPI;
 
-@SpringBootTest
-class BackendApplicationTests {
+@SpringBootTest(properties = {
+		"spring.datasource.url=jdbc:h2:mem:backend-context-it;DB_CLOSE_DELAY=-1",
+		"spring.datasource.driver-class-name=org.h2.Driver",
+		"spring.datasource.username=sa",
+		"spring.datasource.password="
+})
+class BackendApplicationIT {
 
 	@Autowired
 	private BuildProperties buildProperties;
