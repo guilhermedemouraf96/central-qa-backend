@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -22,6 +23,7 @@ import central.qa.backend.entity.users.Users;
 import central.qa.backend.repository.users.UsersRepository;
 import static io.restassured.RestAssured.given;
 import io.restassured.http.ContentType;
+import io.restassured.specification.RequestSpecification;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -29,9 +31,15 @@ import io.restassured.http.ContentType;
                 "spring.datasource.url=jdbc:h2:mem:users-api-it;DB_CLOSE_DELAY=-1",
                 "spring.datasource.driver-class-name=org.h2.Driver",
                 "spring.datasource.username=sa",
-                "spring.datasource.password="
+                "spring.datasource.password=",
+                "app.security.admin.email=admin@example.com",
+                "app.security.admin.initial-password=Admin123!Secure",
+                "app.security.jwt.secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
         })
 class UsersApiIT {
+
+    private static final String ADMIN_EMAIL = "admin@example.com";
+    private static final String ADMIN_PASSWORD = "Admin123!Secure";
 
     @LocalServerPort
     private int port;
@@ -42,9 +50,14 @@ class UsersApiIT {
     @Autowired
     private UsersRepository usersRepository;
 
+    @Value("${app.security.admin.email}")
+    private String adminEmail;
+
     @BeforeEach
     void clearUsers() {
-        usersRepository.deleteAll();
+        usersRepository.findAll().stream()
+                .filter(user -> !user.getEmail().equalsIgnoreCase(adminEmail))
+                .forEach(usersRepository::delete);
     }
 
     @Test
@@ -67,8 +80,7 @@ class UsersApiIT {
         Users persistedUser = usersRepository.findById(id.longValue()).orElseThrow();
         assertNotEquals(password, persistedUser.getPassword());
 
-        given()
-                .port(port)
+        authenticated(email, password)
         .when()
                 .get("/auth/users/list/{id}", id.longValue())
         .then()
@@ -84,15 +96,14 @@ class UsersApiIT {
         String email = uniqueEmail();
         createUser(email, "Listed User");
 
-        given()
-                .port(port)
+        authenticated(ADMIN_EMAIL, ADMIN_PASSWORD)
         .when()
                 .get("/auth/users/list")
         .then()
                 .statusCode(200)
                 .body("response.status", equalTo(true))
-                .body("data.size()", equalTo(1))
-                .body("data[0].email", equalTo(email));
+                .body("data.size()", equalTo(2))
+                .body("data.email", hasItems(ADMIN_EMAIL, email));
     }
 
     @Test
@@ -101,8 +112,7 @@ class UsersApiIT {
         long id = createUser(email, "Before Update");
         String newPassword = "Updated123!";
 
-        given()
-                .port(port)
+        authenticated(email, "Secret123!")
                 .contentType(ContentType.JSON)
                 .body(userRequest("After Update", email, newPassword))
         .when()
@@ -133,7 +143,7 @@ class UsersApiIT {
                 .body("error", equalTo("Dado já existente"))
                 .body("message", equalTo("Email inserido já cadastrado"));
 
-        org.junit.jupiter.api.Assertions.assertEquals(1, usersRepository.count());
+        org.junit.jupiter.api.Assertions.assertEquals(2, usersRepository.count());
     }
 
     @Test
@@ -143,8 +153,7 @@ class UsersApiIT {
         long firstId = createUser(firstEmail, "First User");
         createUser(secondEmail, "Second User");
 
-        given()
-                .port(port)
+        authenticated(firstEmail, "Secret123!")
                 .contentType(ContentType.JSON)
                 .body(userRequest("Should Not Persist", secondEmail, "Updated123!"))
         .when()
@@ -152,8 +161,7 @@ class UsersApiIT {
         .then()
                 .statusCode(409);
 
-        given()
-                .port(port)
+        authenticated(firstEmail, "Secret123!")
         .when()
                 .get("/auth/users/list/{id}", firstId)
         .then()
@@ -163,20 +171,92 @@ class UsersApiIT {
     }
 
     @Test
-    void listReturnsUnprocessableWhenThereAreNoUsers() {
+    void unauthenticatedRequestsCannotReadUserData() {
         given()
                 .port(port)
         .when()
                 .get("/auth/users/list")
         .then()
-                .statusCode(422)
-                .body("message", equalTo("Nenhum usuário encontrado"));
+                .statusCode(401);
+
+        given()
+                .port(port)
+        .when()
+                .get("/auth/users/list/{id}", 1L)
+        .then()
+                .statusCode(401);
+    }
+
+    @Test
+    void regularUserCannotListAllUsers() {
+        String email = uniqueEmail();
+        createUser(email, "Regular User");
+
+        authenticated(email, "Secret123!")
+        .when()
+                .get("/auth/users/list")
+        .then()
+                .statusCode(403);
+    }
+
+    @Test
+    void userCannotReadOrUpdateAnotherUsersRecord() {
+        String firstEmail = uniqueEmail();
+        String secondEmail = uniqueEmail();
+        createUser(firstEmail, "First User");
+        long secondId = createUser(secondEmail, "Second User");
+
+        authenticated(firstEmail, "Secret123!")
+        .when()
+                .get("/auth/users/list/{id}", secondId)
+        .then()
+                .statusCode(403);
+
+        authenticated(firstEmail, "Secret123!")
+                .contentType(ContentType.JSON)
+                .body(userRequest("Changed By Another User", secondEmail, "Updated123!"))
+        .when()
+                .put("/auth/users/update/{id}", secondId)
+        .then()
+                .statusCode(403);
+
+        org.junit.jupiter.api.Assertions.assertEquals(
+                "Second User", usersRepository.findById(secondId).orElseThrow().getName());
+    }
+
+    @Test
+    void publicRegistrationCannotClaimTheConfiguredAdminEmail() {
+        given()
+                .port(port)
+                .contentType(ContentType.JSON)
+                .body(userRequest("Impersonator", ADMIN_EMAIL.toUpperCase(), "Secret123!"))
+        .when()
+                .post("/auth/users/create")
+        .then()
+                .statusCode(409)
+                .body("message", equalTo("O e-mail administrativo está reservado"));
+    }
+
+    @Test
+    void loginRejectsInvalidCredentials() {
+        given()
+                .port(port)
+                .contentType(ContentType.JSON)
+                .body("""
+                        {"email":"admin@example.com","password":"WrongPassword123!"}
+                        """)
+        .when()
+                .post("/auth/users/login")
+        .then()
+                .statusCode(401);
     }
 
     @Test
     void unknownUserIdReturnsUnprocessable() {
-        given()
-                .port(port)
+        String email = uniqueEmail();
+        createUser(email, "Existing User");
+
+        authenticated(email, "Secret123!")
         .when()
                 .get("/auth/users/list/{id}", 404L)
         .then()
@@ -256,6 +336,26 @@ class UsersApiIT {
                 .extract()
                 .path("response.id");
         return id.longValue();
+    }
+
+    private RequestSpecification authenticated(String email, String password) {
+        String token = given()
+                .port(port)
+                .contentType(ContentType.JSON)
+                .body("""
+                        {"email":"%s","password":"%s"}
+                        """.formatted(email, password))
+        .when()
+                .post("/auth/users/login")
+        .then()
+                .statusCode(200)
+                .body("tokenType", equalTo("Bearer"))
+                .extract()
+                .path("accessToken");
+
+        return given()
+                .port(port)
+                .header("Authorization", "Bearer " + token);
     }
 
     private String userRequest(String name, String email, String password) {

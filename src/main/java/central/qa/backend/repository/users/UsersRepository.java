@@ -11,7 +11,7 @@ import org.springframework.stereotype.Repository;
 @Repository 
 public interface UsersRepository extends JpaRepository<Users, Long>, JpaSpecificationExecutor<Users> {
 
-    boolean existsByEmail(String email);    
-    Optional<Users> findByEmail(String email);
+    boolean existsByEmailIgnoreCase(String email);
+    Optional<Users> findByEmailIgnoreCase(String email);
 
 }

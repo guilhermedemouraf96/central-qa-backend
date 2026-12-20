@@ -14,9 +14,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -28,6 +28,7 @@ import central.qa.backend.dto.users.UserRequestDTO;
 import central.qa.backend.entity.users.Users;
 import central.qa.backend.exception.ConflitoException;
 import central.qa.backend.exception.EntidadeNaoProcessavelException;
+import central.qa.backend.exception.ForbiddenException;
 import central.qa.backend.mapper.users.UsersMapper;
 import central.qa.backend.repository.users.UsersRepository;
 
@@ -43,8 +44,12 @@ class UsersServiceTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
-    @InjectMocks
     private UsersService usersService;
+
+    @BeforeEach
+    void setUp() {
+        usersService = new UsersService(usersRepository, usersMapper, passwordEncoder, "admin@example.com");
+    }
 
     @Test
     void cadastrarUsuarioPersistsEncodedPassword() throws Exception {
@@ -52,7 +57,7 @@ class UsersServiceTest {
         Users user = new Users();
         ResponseWrapperDTO response = new ResponseWrapperDTO();
 
-        when(usersRepository.existsByEmail(request.email())).thenReturn(false);
+        when(usersRepository.existsByEmailIgnoreCase(request.email())).thenReturn(false);
         when(usersMapper.toEntity(request)).thenReturn(user);
         when(passwordEncoder.encode(request.password())).thenReturn("encoded-password");
         when(usersRepository.save(user)).thenReturn(user);
@@ -68,12 +73,20 @@ class UsersServiceTest {
     @Test
     void cadastrarUsuarioRejectsExistingEmailWithoutSaving() {
         UserRequestDTO request = request("example@example.com");
-        when(usersRepository.existsByEmail(request.email())).thenReturn(true);
+        when(usersRepository.existsByEmailIgnoreCase(request.email())).thenReturn(true);
 
         assertThrows(ConflitoException.class, () -> usersService.cadastrarUsuario(request));
 
         verify(usersRepository, never()).save(any());
         verify(passwordEncoder, never()).encode(anyString());
+    }
+
+    @Test
+    void cadastrarUsuarioRejectsTheConfiguredAdminEmail() {
+        assertThrows(ConflitoException.class, () -> usersService.cadastrarUsuario(request("ADMIN@example.com")));
+
+        verify(usersRepository, never()).existsByEmailIgnoreCase(anyString());
+        verify(usersRepository, never()).save(any());
     }
 
     @Test
@@ -106,14 +119,26 @@ class UsersServiceTest {
         when(usersRepository.findById(7L)).thenReturn(Optional.of(user));
         when(usersMapper.toUserResponseDTO(user)).thenReturn(response);
 
-        assertSame(response, usersService.listarUsuarioPorId(7L));
+        assertSame(response, usersService.listarUsuarioPorId(7L, user.getEmail(), false));
     }
 
     @Test
     void listarUsuarioPorIdRejectsAnUnknownId() {
         when(usersRepository.findById(404L)).thenReturn(Optional.empty());
 
-        assertThrows(EntidadeNaoProcessavelException.class, () -> usersService.listarUsuarioPorId(404L));
+        assertThrows(
+                EntidadeNaoProcessavelException.class,
+                () -> usersService.listarUsuarioPorId(404L, "example@example.com", false));
+    }
+
+    @Test
+    void listarUsuarioPorIdRejectsAnotherUsersEmail() {
+        Users user = user(7L, "example@example.com");
+        when(usersRepository.findById(7L)).thenReturn(Optional.of(user));
+
+        assertThrows(
+                ForbiddenException.class,
+                () -> usersService.listarUsuarioPorId(7L, "other@example.com", false));
     }
 
     @Test
@@ -122,12 +147,12 @@ class UsersServiceTest {
         UserRequestDTO request = request("example@example.com");
         DataApiResponseDTO<UserDataResponseDTO> response = new DataApiResponseDTO<>();
         when(usersRepository.findById(7L)).thenReturn(Optional.of(user));
-        when(usersRepository.findByEmail(request.email())).thenReturn(Optional.of(user));
+        when(usersRepository.findByEmailIgnoreCase(request.email())).thenReturn(Optional.of(user));
         when(passwordEncoder.encode(request.password())).thenReturn("updated-hash");
         when(usersRepository.save(user)).thenReturn(user);
         when(usersMapper.toUserResponseDTO(user)).thenReturn(response);
 
-        assertSame(response, usersService.atualizarUsuario(7L, request));
+        assertSame(response, usersService.atualizarUsuario(7L, request, user.getEmail(), false));
 
         assertEquals(request.name(), user.getName());
         assertEquals(request.email(), user.getEmail());
@@ -142,12 +167,12 @@ class UsersServiceTest {
         Users user = user(7L, "old@example.com");
         UserRequestDTO request = request("new@example.com");
         when(usersRepository.findById(7L)).thenReturn(Optional.of(user));
-        when(usersRepository.findByEmail(request.email())).thenReturn(Optional.empty());
+        when(usersRepository.findByEmailIgnoreCase(request.email())).thenReturn(Optional.empty());
         when(passwordEncoder.encode(request.password())).thenReturn("updated-hash");
         when(usersRepository.save(user)).thenReturn(user);
         when(usersMapper.toUserResponseDTO(user)).thenReturn(new DataApiResponseDTO<>());
 
-        usersService.atualizarUsuario(7L, request);
+        usersService.atualizarUsuario(7L, request, user.getEmail(), false);
 
         assertEquals(request.email(), user.getEmail());
         verify(usersRepository).save(user);
@@ -159,9 +184,11 @@ class UsersServiceTest {
         Users otherUser = user(8L, "second@example.com");
         UserRequestDTO request = request(otherUser.getEmail());
         when(usersRepository.findById(7L)).thenReturn(Optional.of(user));
-        when(usersRepository.findByEmail(request.email())).thenReturn(Optional.of(otherUser));
+        when(usersRepository.findByEmailIgnoreCase(request.email())).thenReturn(Optional.of(otherUser));
 
-        assertThrows(ConflitoException.class, () -> usersService.atualizarUsuario(7L, request));
+        assertThrows(
+                ConflitoException.class,
+                () -> usersService.atualizarUsuario(7L, request, user.getEmail(), false));
 
         verify(usersRepository, never()).save(any());
         verify(passwordEncoder, never()).encode(anyString());
@@ -173,7 +200,7 @@ class UsersServiceTest {
 
         assertThrows(
                 EntidadeNaoProcessavelException.class,
-                () -> usersService.atualizarUsuario(404L, request("example@example.com")));
+                () -> usersService.atualizarUsuario(404L, request("example@example.com"), "example@example.com", false));
     }
 
     private UserRequestDTO request(String email) {

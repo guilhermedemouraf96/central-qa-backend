@@ -56,7 +56,7 @@ jobs:
           PY
 
       - name: CI - Avaliação de código (SonarCloud)
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.ref == 'refs/heads/main'
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
@@ -70,9 +70,9 @@ jobs:
             -Dsonar.organization="$SONAR_ORGANIZATION" \
             -Dsonar.qualitygate.wait=true
 
-      - name: SonarCloud skipped for fork pull requests
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
-        run: echo "::notice::SonarCloud analysis is skipped because repository secrets are unavailable to fork pull requests."
+      - name: SonarCloud skipped outside main
+        if: github.ref != 'refs/heads/main'
+        run: echo "::notice::SonarCloud analysis runs only on main; tests and build still run on other branches."
 
   build:
     name: Build application

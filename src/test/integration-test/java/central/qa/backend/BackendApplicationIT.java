@@ -13,7 +13,10 @@ import io.swagger.v3.oas.models.OpenAPI;
 		"spring.datasource.url=jdbc:h2:mem:backend-context-it;DB_CLOSE_DELAY=-1",
 		"spring.datasource.driver-class-name=org.h2.Driver",
 		"spring.datasource.username=sa",
-		"spring.datasource.password="
+		"spring.datasource.password=",
+		"app.security.admin.email=admin@example.com",
+		"app.security.admin.initial-password=Admin123!Secure",
+		"app.security.jwt.secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 })
 class BackendApplicationIT {
 
