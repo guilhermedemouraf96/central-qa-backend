@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: central-qa-backend
+  namespace: central-qa
+data:
+  SPRING_APPLICATION_NAME: backend
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75.0"

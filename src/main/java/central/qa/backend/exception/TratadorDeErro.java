@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -42,6 +43,23 @@ public class TratadorDeErro {
             ex.getMessage(),
             req.getRequestURI(),
             List.of()
+        ));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErroAPI> validation(MethodArgumentNotValidException ex, HttpServletRequest req) {
+        List<ErroAPI.ErroCampo> fieldErrors = ex.getBindingResult().getFieldErrors().stream()
+                .map(error -> new ErroAPI.ErroCampo(error.getField(), error.getDefaultMessage()))
+                .toList();
+        logger.warn("Status Code [{}] Requisição inválida em {}: {} erro(s) de validação",
+                HttpStatus.BAD_REQUEST, req.getRequestURI(), fieldErrors.size());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErroAPI(
+                Instant.now(),
+                HttpStatus.BAD_REQUEST.value(),
+                "Requisição inválida",
+                "Um ou mais campos são inválidos",
+                req.getRequestURI(),
+                fieldErrors
         ));
     }
 
