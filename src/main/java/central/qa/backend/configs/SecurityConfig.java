@@ -27,8 +27,12 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(HttpMethod.POST, "/auth/users/create", "/auth/users/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/users/create", "/auth/users/login",
+                                "/auth/users/check-email").permitAll()
                         .requestMatchers(HttpMethod.GET, "/auth/users/list").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/jobs/list").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/jobs/create").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/jobs/delete/**").hasRole("ADMIN")
                         .requestMatchers("/actuator/health", "/actuator/health/**",
                                 "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
                                 "/swagger-ui.html", "/swagger-ui/**").permitAll()

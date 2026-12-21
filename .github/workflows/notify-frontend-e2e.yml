@@ -1,0 +1,34 @@
+name: Notify frontend E2E
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    if: >-
+      github.repository == 'guilhermedemouraf96/central-qa-backend' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger frontend regression tests
+        env:
+          GH_TOKEN: ${{ secrets.CENTRAL_QA_FRONTEND_DISPATCH_TOKEN }}
+          BACKEND_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Configure the CENTRAL_QA_FRONTEND_DISPATCH_TOKEN secret with Contents: write access to guilhermedemouraf96/central-qa-frontend."
+            exit 1
+          fi
+          curl --fail-with-body --request POST \
+            --url https://api.github.com/repos/guilhermedemouraf96/central-qa-frontend/dispatches \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            --data "{\"event_type\":\"backend-build\",\"client_payload\":{\"backend_sha\":\"$BACKEND_SHA\"}}"

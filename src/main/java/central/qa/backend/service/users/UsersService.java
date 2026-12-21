@@ -63,6 +63,16 @@ public class UsersService {
         return usersMapper.toResponseDTO(usersRepository.save(usuario));
     }
 
+    public boolean isEmailAvailable(String email) {
+        String normalizedEmail = normalizeEmail(email);
+        return !normalizedEmail.equals(adminEmail)
+                && !usersRepository.existsByEmailIgnoreCase(normalizedEmail);
+    }
+
+    public boolean emailExists(String email) {
+        return usersRepository.existsByEmailIgnoreCase(normalizeEmail(email));
+    }
+
     public DataApiResponseDTO<List<UserDataResponseDTO>> listarTodosUsuarios() throws Exception {
         List<Users> usuarios = usersRepository.findAll();
         if (usuarios.isEmpty()) {

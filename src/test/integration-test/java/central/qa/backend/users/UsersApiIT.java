@@ -147,6 +147,52 @@ class UsersApiIT {
     }
 
     @Test
+    void emailAvailabilityCanBeCheckedWithoutAuthentication() {
+        String email = uniqueEmail();
+
+        given()
+                .port(port)
+                .contentType(ContentType.JSON)
+                .body("""
+                        {"email":"%s"}
+                        """.formatted(email))
+        .when()
+                .post("/auth/users/check-email")
+        .then()
+                .statusCode(200)
+        .body("available", equalTo(true))
+        .body("exists", equalTo(false));
+
+        createUser(email, "Existing User");
+
+        given()
+                .port(port)
+                .contentType(ContentType.JSON)
+                .body("""
+                        {"email":"%s"}
+                        """.formatted(email.toUpperCase()))
+        .when()
+                .post("/auth/users/check-email")
+        .then()
+                .statusCode(200)
+                .body("available", equalTo(false))
+                .body("exists", equalTo(true));
+
+        given()
+                .port(port)
+                .contentType(ContentType.JSON)
+                .body("""
+                        {"email":"%s"}
+                        """.formatted(ADMIN_EMAIL))
+        .when()
+                .post("/auth/users/check-email")
+        .then()
+                .statusCode(200)
+                .body("available", equalTo(false))
+                .body("exists", equalTo(true));
+    }
+
+    @Test
     void updateRejectsAnEmailBelongingToAnotherUser() {
         String firstEmail = uniqueEmail();
         String secondEmail = uniqueEmail();

@@ -11,14 +11,12 @@ permissions:
   contents: read
 
 jobs:
-  ci:
-    name: CI
+  unit-tests:
+    name: CI - Testes unitários
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -27,10 +25,24 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: CI - Testes unitários
+      - name: Run unit tests
         run: ./mvnw -B test
 
-      - name: CI - Testes de integração
+  integration-tests:
+    name: CI - Testes de integração
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Run integration tests
         run: ./mvnw -B -Dskip.unit.tests=true verify
 
       - name: Require integration tests to execute without skips
@@ -55,8 +67,25 @@ jobs:
               sys.exit("Required integration tests were missing, skipped, or failed.")
           PY
 
-      - name: CI - Avaliação de código (SonarCloud)
-        if: github.ref == 'refs/heads/main'
+  sonar:
+    name: CI - Análise Sonar
+    needs: [unit-tests, integration-tests]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Run SonarCloud analysis
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
@@ -65,18 +94,15 @@ jobs:
             echo "::error::Configure SONAR_TOKEN secret and SONAR_ORGANIZATION repository variable."
             exit 1
           fi
-          ./mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.3.0.6276:sonar \
+          ./mvnw -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:5.3.0.6276:sonar \
             -Dsonar.host.url=https://sonarcloud.io \
             -Dsonar.organization="$SONAR_ORGANIZATION" \
             -Dsonar.qualitygate.wait=true
 
-      - name: SonarCloud skipped outside main
-        if: github.ref != 'refs/heads/main'
-        run: echo "::notice::SonarCloud analysis runs only on main; tests and build still run on other branches."
-
   build:
-    name: Build application
-    needs: ci
+    name: CD - Build
+    needs: [unit-tests, integration-tests, sonar]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Check out source

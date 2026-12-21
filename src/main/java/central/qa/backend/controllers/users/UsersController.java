@@ -19,6 +19,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import central.qa.backend.dto.DataApiResponseDTO;
 import central.qa.backend.dto.ResponseWrapperDTO;
 import central.qa.backend.dto.users.LoginRequestDTO;
+import central.qa.backend.dto.users.EmailAvailabilityRequestDTO;
+import central.qa.backend.dto.users.EmailAvailabilityResponseDTO;
 import central.qa.backend.dto.users.TokenResponseDTO;
 import central.qa.backend.dto.users.UserRequestDTO;
 import central.qa.backend.dto.users.UserDataResponseDTO;
@@ -41,6 +43,15 @@ public class UsersController {
     @Operation(summary = "Autenticar usuário")
     public TokenResponseDTO login(@Valid @RequestBody LoginRequestDTO requestDTO) {
         return authService.login(requestDTO);
+    }
+
+    @PostMapping("/check-email")
+    @Operation(summary = "Verificar disponibilidade de e-mail")
+    public EmailAvailabilityResponseDTO verificarDisponibilidadeEmail(
+            @Valid @RequestBody EmailAvailabilityRequestDTO requestDTO) {
+        return new EmailAvailabilityResponseDTO(
+                usersService.isEmailAvailable(requestDTO.email()),
+                usersService.emailExists(requestDTO.email()));
     }
 
     @PostMapping ("/create")
