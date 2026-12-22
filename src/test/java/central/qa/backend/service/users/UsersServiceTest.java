@@ -25,11 +25,13 @@ import central.qa.backend.dto.DataApiResponseDTO;
 import central.qa.backend.dto.ResponseWrapperDTO;
 import central.qa.backend.dto.users.UserDataResponseDTO;
 import central.qa.backend.dto.users.UserRequestDTO;
+import central.qa.backend.entity.jobs.Jobs;
 import central.qa.backend.entity.users.Users;
 import central.qa.backend.exception.ConflitoException;
 import central.qa.backend.exception.EntidadeNaoProcessavelException;
 import central.qa.backend.exception.ForbiddenException;
 import central.qa.backend.mapper.users.UsersMapper;
+import central.qa.backend.repository.jobs.JobsRepository;
 import central.qa.backend.repository.users.UsersRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -37,6 +39,9 @@ class UsersServiceTest {
 
     @Mock
     private UsersRepository usersRepository;
+
+    @Mock
+    private JobsRepository jobsRepository;
 
     @Mock
     private UsersMapper usersMapper;
@@ -48,17 +53,25 @@ class UsersServiceTest {
 
     @BeforeEach
     void setUp() {
-        usersService = new UsersService(usersRepository, usersMapper, passwordEncoder, "admin@example.com");
+        usersService = new UsersService(
+                usersRepository,
+                jobsRepository,
+                usersMapper,
+                passwordEncoder,
+                "admin@example.com",
+                "ConfiguredReset123!");
     }
 
     @Test
     void cadastrarUsuarioPersistsEncodedPassword() throws Exception {
         UserRequestDTO request = request("example@example.com");
         Users user = new Users();
+        Jobs job = Jobs.builder().id(request.jobId()).build();
         ResponseWrapperDTO response = new ResponseWrapperDTO();
 
         when(usersRepository.existsByEmailIgnoreCase(request.email())).thenReturn(false);
-        when(usersMapper.toEntity(request)).thenReturn(user);
+        when(jobsRepository.findById(request.jobId())).thenReturn(Optional.of(job));
+        when(usersMapper.toEntity(request, job)).thenReturn(user);
         when(passwordEncoder.encode(request.password())).thenReturn("encoded-password");
         when(usersRepository.save(user)).thenReturn(user);
         when(usersMapper.toResponseDTO(user)).thenReturn(response);
@@ -79,6 +92,17 @@ class UsersServiceTest {
 
         verify(usersRepository, never()).save(any());
         verify(passwordEncoder, never()).encode(anyString());
+    }
+
+    @Test
+    void cadastrarUsuarioRejectsAnUnknownJobWithoutSaving() {
+        UserRequestDTO request = request("example@example.com");
+        when(usersRepository.existsByEmailIgnoreCase(request.email())).thenReturn(false);
+        when(jobsRepository.findById(request.jobId())).thenReturn(Optional.empty());
+
+        assertThrows(EntidadeNaoProcessavelException.class, () -> usersService.cadastrarUsuario(request));
+
+        verify(usersRepository, never()).save(any());
     }
 
     @Test
@@ -148,15 +172,17 @@ class UsersServiceTest {
         DataApiResponseDTO<UserDataResponseDTO> response = new DataApiResponseDTO<>();
         when(usersRepository.findById(7L)).thenReturn(Optional.of(user));
         when(usersRepository.findByEmailIgnoreCase(request.email())).thenReturn(Optional.of(user));
+        when(jobsRepository.findById(request.jobId()))
+                .thenReturn(Optional.of(Jobs.builder().id(request.jobId()).build()));
         when(passwordEncoder.encode(request.password())).thenReturn("updated-hash");
         when(usersRepository.save(user)).thenReturn(user);
         when(usersMapper.toUserResponseDTO(user)).thenReturn(response);
 
-        assertSame(response, usersService.atualizarUsuario(7L, request, user.getEmail(), false));
+        assertSame(response, usersService.atualizarUsuario(7L, request, user.getEmail()));
 
         assertEquals(request.name(), user.getName());
         assertEquals(request.email(), user.getEmail());
-        assertEquals(request.jobId(), user.getJobId());
+        assertEquals(request.jobId(), user.getJobId().getId());
         assertEquals("updated-hash", user.getPassword());
         assertNotNull(user.getUpdatedAt());
         verify(usersRepository).save(user);
@@ -168,11 +194,13 @@ class UsersServiceTest {
         UserRequestDTO request = request("new@example.com");
         when(usersRepository.findById(7L)).thenReturn(Optional.of(user));
         when(usersRepository.findByEmailIgnoreCase(request.email())).thenReturn(Optional.empty());
+        when(jobsRepository.findById(request.jobId()))
+                .thenReturn(Optional.of(Jobs.builder().id(request.jobId()).build()));
         when(passwordEncoder.encode(request.password())).thenReturn("updated-hash");
         when(usersRepository.save(user)).thenReturn(user);
         when(usersMapper.toUserResponseDTO(user)).thenReturn(new DataApiResponseDTO<>());
 
-        usersService.atualizarUsuario(7L, request, user.getEmail(), false);
+        usersService.atualizarUsuario(7L, request, user.getEmail());
 
         assertEquals(request.email(), user.getEmail());
         verify(usersRepository).save(user);
@@ -188,7 +216,7 @@ class UsersServiceTest {
 
         assertThrows(
                 ConflitoException.class,
-                () -> usersService.atualizarUsuario(7L, request, user.getEmail(), false));
+                () -> usersService.atualizarUsuario(7L, request, user.getEmail()));
 
         verify(usersRepository, never()).save(any());
         verify(passwordEncoder, never()).encode(anyString());
@@ -200,7 +228,24 @@ class UsersServiceTest {
 
         assertThrows(
                 EntidadeNaoProcessavelException.class,
-                () -> usersService.atualizarUsuario(404L, request("example@example.com"), "example@example.com", false));
+                () -> usersService.atualizarUsuario(404L, request("example@example.com"), "example@example.com"));
+    }
+
+    @Test
+    void resetarPasswordPersistsTheConfiguredDefaultPassword() throws Exception {
+        Users user = user(7L, "example@example.com");
+        DataApiResponseDTO<UserDataResponseDTO> response = new DataApiResponseDTO<>();
+        when(usersRepository.findByEmailIgnoreCase(user.getEmail())).thenReturn(Optional.of(user));
+        when(passwordEncoder.encode("ConfiguredReset123!")).thenReturn("reset-password-hash");
+        when(usersRepository.save(user)).thenReturn(user);
+        when(usersMapper.toUserResponseDTO(user)).thenReturn(response);
+
+        assertSame(response, usersService.resetarPassword(
+                user.getEmail(), true, "admin@example.com"));
+
+        assertEquals("reset-password-hash", user.getPassword());
+        assertNotNull(user.getUpdatedAt());
+        verify(usersRepository).save(user);
     }
 
     private UserRequestDTO request(String email) {
@@ -215,7 +260,7 @@ class UsersServiceTest {
                 .password("old-hash")
                 .isActive(true)
                 .isAdmin(false)
-                .jobId(1L)
+                .jobId(Jobs.builder().id(1L).build())
                 .createdAt(LocalDateTime.now().minusDays(1))
                 .build();
     }

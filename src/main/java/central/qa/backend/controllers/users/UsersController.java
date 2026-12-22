@@ -3,6 +3,7 @@ package central.qa.backend.controllers.users;
 import java.util.List;
 
 import jakarta.validation.Valid;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,6 +22,8 @@ import central.qa.backend.dto.ResponseWrapperDTO;
 import central.qa.backend.dto.users.LoginRequestDTO;
 import central.qa.backend.dto.users.EmailAvailabilityRequestDTO;
 import central.qa.backend.dto.users.EmailAvailabilityResponseDTO;
+import central.qa.backend.dto.users.PasswordRequestDTO;
+import central.qa.backend.dto.users.ResetPasswordRequestDTO;
 import central.qa.backend.dto.users.TokenResponseDTO;
 import central.qa.backend.dto.users.UserRequestDTO;
 import central.qa.backend.dto.users.UserDataResponseDTO;
@@ -83,7 +86,25 @@ public class UsersController {
             @PathVariable Long id,
             @Valid @RequestBody UserRequestDTO requestDTO,
             @AuthenticationPrincipal Jwt jwt) throws Exception {
-        return usersService.atualizarUsuario(id, requestDTO, jwt.getSubject(), isAdmin(jwt));
+        return usersService.atualizarUsuario(id, requestDTO, jwt.getSubject());
+    }
+
+    @PutMapping("/change-password")
+    @Operation(summary = "Alterar senha do usuário")
+    @SecurityRequirement(name = "bearerAuth")
+    public DataApiResponseDTO<UserDataResponseDTO> alterarPassword(
+            @Valid @RequestBody PasswordRequestDTO passwordDTO,
+            @AuthenticationPrincipal Jwt jwt) throws Exception {
+        return usersService.alterarPassword(passwordDTO.oldPassword(), passwordDTO.newPassword(), jwt.getSubject());
+    }
+
+    @PutMapping("/reset-password")
+    @Operation(summary = "Resetar senha do usuário")
+    @SecurityRequirement(name = "bearerAuth")
+    public DataApiResponseDTO<UserDataResponseDTO> resetarPassword(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ResetPasswordRequestDTO requestDTO) throws Exception {
+        return usersService.resetarPassword(requestDTO.email(), isAdmin(jwt), jwt.getSubject());
     }
 
     private boolean isAdmin(Jwt jwt) {

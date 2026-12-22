@@ -9,6 +9,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
 import central.qa.backend.entity.users.Users;
+import central.qa.backend.entity.jobs.Jobs;
+import central.qa.backend.repository.jobs.JobsRepository;
 import central.qa.backend.repository.users.UsersRepository;
 import static io.restassured.RestAssured.given;
 import io.restassured.http.ContentType;
@@ -34,6 +37,7 @@ import io.restassured.specification.RequestSpecification;
                 "spring.datasource.password=",
                 "app.security.admin.email=admin@example.com",
                 "app.security.admin.initial-password=Admin123!Secure",
+                "app.security.password-reset-default=Reset123!Test",
                 "app.security.jwt.secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
         })
 class UsersApiIT {
@@ -50,11 +54,23 @@ class UsersApiIT {
     @Autowired
     private UsersRepository usersRepository;
 
+    @Autowired
+    private JobsRepository jobsRepository;
+
+    private Long jobId;
+
     @Value("${app.security.admin.email}")
     private String adminEmail;
 
     @BeforeEach
     void clearUsers() {
+        jobId = jobsRepository.findAll().stream()
+                .findFirst()
+                .orElseGet(() -> jobsRepository.save(Jobs.builder()
+                        .name("Integration Job")
+                        .description("Job used by the users API integration tests")
+                        .build()))
+                .getId();
         usersRepository.findAll().stream()
                 .filter(user -> !user.getEmail().equalsIgnoreCase(adminEmail))
                 .forEach(usersRepository::delete);
@@ -79,6 +95,7 @@ class UsersApiIT {
 
         Users persistedUser = usersRepository.findById(id.longValue()).orElseThrow();
         assertNotEquals(password, persistedUser.getPassword());
+        assertEquals(jobId, persistedUser.getJobId().getId());
 
         authenticated(email, password)
         .when()
@@ -88,6 +105,7 @@ class UsersApiIT {
                 .body("data.id", equalTo(id.intValue()))
                 .body("data.name", equalTo("Integration User"))
                 .body("data.email", equalTo(email))
+                .body("data.jobId", equalTo(jobId.intValue()))
                 .body("data.password", nullValue());
     }
 
@@ -125,6 +143,30 @@ class UsersApiIT {
         Users persistedUser = usersRepository.findById(id).orElseThrow();
         assertNotEquals(newPassword, persistedUser.getPassword());
         assertNotNull(persistedUser.getUpdatedAt());
+    }
+
+    @Test
+    void adminCanResetPasswordWithoutSendingANewPassword() {
+        String email = uniqueEmail();
+        long id = createUser(email, "Password Reset User");
+
+        authenticated(ADMIN_EMAIL, ADMIN_PASSWORD)
+                .contentType(ContentType.JSON)
+                .body("""
+                        {"email":"%s"}
+                        """.formatted(email))
+        .when()
+                .put("/auth/users/reset-password")
+        .then()
+                .statusCode(200)
+                .body("data.email", equalTo(email));
+
+        authenticated(email, "Reset123!Test")
+        .when()
+                .get("/auth/users/list/{id}", id)
+        .then()
+                .statusCode(200)
+                .body("data.id", equalTo((int) id));
     }
 
     @Test
@@ -243,6 +285,22 @@ class UsersApiIT {
                 .get("/auth/users/list")
         .then()
                 .statusCode(403);
+    }
+
+    @Test
+    void databaseAdminFlagGrantsAdminRoleOnNextLogin() {
+        String email = uniqueEmail();
+        long id = createUser(email, "Promoted User");
+        Users user = usersRepository.findById(id).orElseThrow();
+        user.setIsAdmin(true);
+        usersRepository.save(user);
+
+        authenticated(email, "Secret123!")
+        .when()
+                .get("/auth/users/list")
+        .then()
+                .statusCode(200)
+                .body("data.email", hasItems(ADMIN_EMAIL, email));
     }
 
     @Test
@@ -410,9 +468,9 @@ class UsersApiIT {
                   "name": "%s",
                   "email": "%s",
                   "password": "%s",
-                  "jobId": 1
+                  "jobId": %d
                 }
-                """.formatted(name, email, password);
+                """.formatted(name, email, password, jobId);
     }
 
     private String uniqueEmail() {

@@ -9,13 +9,14 @@ import central.qa.backend.dto.ResponseTransactionStatusDTO;
 import central.qa.backend.dto.ResponseWrapperDTO;
 import central.qa.backend.dto.users.UserRequestDTO;
 import central.qa.backend.dto.users.UserDataResponseDTO;
+import central.qa.backend.entity.jobs.Jobs;
 import central.qa.backend.entity.users.Users;
 
 @Component 
 public class UsersMapper {
 
 
-    public Users toEntity(UserRequestDTO dto) {
+    public Users toEntity(UserRequestDTO dto, Jobs job) {
         if (dto == null) {
             return null;
         }
@@ -27,7 +28,7 @@ public class UsersMapper {
         users.setPassword(dto.password());
         users.setIsActive(true);
         users.setIsAdmin(false);
-        users.setJobId(dto.jobId());
+        users.setJobId(job);
         users.setCreatedAt(now);
         users.setUpdatedAt(null);
         return users;
@@ -53,7 +54,7 @@ public class UsersMapper {
                 users.getEmail(),
                 users.getIsActive(),
                 users.getIsAdmin(),
-                users.getJobId(),
+                users.getJobId() != null ? users.getJobId().getId() : null,
                 users.getCreatedAt().toString(),
                 users.getUpdatedAt() != null ? users.getUpdatedAt().toString() : null);
     }

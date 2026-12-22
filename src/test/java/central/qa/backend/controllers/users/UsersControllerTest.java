@@ -83,11 +83,11 @@ class UsersControllerTest {
         UserRequestDTO request = request();
         DataApiResponseDTO<UserDataResponseDTO> response = new DataApiResponseDTO<>();
         Jwt jwt = jwt("user@example.com", List.of("ROLE_USER"));
-        when(usersService.atualizarUsuario(19L, request, "user@example.com", false)).thenReturn(response);
+        when(usersService.atualizarUsuario(19L, request, "user@example.com")).thenReturn(response);
 
         assertSame(response, usersController.atualizarUsuario(19L, request, jwt));
 
-        verify(usersService).atualizarUsuario(19L, request, "user@example.com", false);
+        verify(usersService).atualizarUsuario(19L, request, "user@example.com");
     }
 
     private Jwt jwt(String email, List<String> roles) {

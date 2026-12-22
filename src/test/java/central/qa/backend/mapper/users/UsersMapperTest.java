@@ -15,6 +15,7 @@ import central.qa.backend.dto.DataApiResponseDTO;
 import central.qa.backend.dto.ResponseWrapperDTO;
 import central.qa.backend.dto.users.UserRequestDTO;
 import central.qa.backend.dto.users.UserDataResponseDTO;
+import central.qa.backend.entity.jobs.Jobs;
 import central.qa.backend.entity.users.Users;
 
 class UsersMapperTest {
@@ -30,7 +31,7 @@ class UsersMapperTest {
                         .email("guilherme@example.com")
                         .isActive(true)
                         .isAdmin(false)
-                        .jobId(1L)
+                        .jobId(Jobs.builder().id(1L).build())
                         .createdAt(createdAt)
                         .updatedAt(createdAt)
                         .build()),
@@ -40,7 +41,7 @@ class UsersMapperTest {
                         .email("melissa@example.com")
                         .isActive(true)
                         .isAdmin(false)
-                        .jobId(1L)
+                        .jobId(Jobs.builder().id(1L).build())
                         .createdAt(createdAt)
                         .updatedAt(createdAt)
                         .build()));
@@ -57,21 +58,22 @@ class UsersMapperTest {
         UserRequestDTO request = new UserRequestDTO(
                 "Example User", "example@example.com", "Secret123!", 4L);
 
-        Users user = usersMapper.toEntity(request);
+        Jobs job = Jobs.builder().id(request.jobId()).build();
+        Users user = usersMapper.toEntity(request, job);
 
         assertEquals(request.name(), user.getName());
         assertEquals(request.email(), user.getEmail());
         assertEquals(request.password(), user.getPassword());
         assertTrue(user.getIsActive());
         assertFalse(user.getIsAdmin());
-        assertEquals(request.jobId(), user.getJobId());
+        assertEquals(job, user.getJobId());
         assertNotNull(user.getCreatedAt());
         assertNull(user.getUpdatedAt());
     }
 
     @Test
     void toEntityReturnsNullForNullRequest() {
-        assertNull(usersMapper.toEntity(null));
+        assertNull(usersMapper.toEntity(null, null));
     }
 
     @Test
@@ -96,7 +98,7 @@ class UsersMapperTest {
                 .email("example@example.com")
                 .isActive(true)
                 .isAdmin(false)
-                .jobId(4L)
+                .jobId(Jobs.builder().id(4L).build())
                 .createdAt(createdAt)
                 .updatedAt(null)
                 .build();

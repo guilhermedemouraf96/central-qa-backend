@@ -23,6 +23,7 @@ import io.restassured.specification.RequestSpecification;
                 "spring.datasource.password=",
                 "app.security.admin.email=admin@example.com",
                 "app.security.admin.initial-password=Admin123!Secure",
+                "app.security.password-reset-default=Reset123!Test",
                 "app.security.jwt.secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
         })
 

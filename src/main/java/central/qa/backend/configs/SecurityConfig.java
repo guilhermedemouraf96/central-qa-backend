@@ -6,8 +6,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -33,6 +33,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/jobs/list").permitAll()
                         .requestMatchers(HttpMethod.POST, "/jobs/create").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/jobs/delete/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/auth/users/reset-password").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/auth/users/change-password").authenticated()
                         .requestMatchers("/actuator/health", "/actuator/health/**",
                                 "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
                                 "/swagger-ui.html", "/swagger-ui/**").permitAll()

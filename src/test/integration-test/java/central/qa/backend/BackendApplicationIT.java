@@ -16,6 +16,7 @@ import io.swagger.v3.oas.models.OpenAPI;
 		"spring.datasource.password=",
 		"app.security.admin.email=admin@example.com",
 		"app.security.admin.initial-password=Admin123!Secure",
+		"app.security.password-reset-default=Reset123!Test",
 		"app.security.jwt.secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 })
 class BackendApplicationIT {

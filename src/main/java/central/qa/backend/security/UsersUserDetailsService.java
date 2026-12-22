@@ -1,8 +1,5 @@
 package central.qa.backend.security;
 
-import java.util.Locale;
-
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -16,13 +13,9 @@ import central.qa.backend.repository.users.UsersRepository;
 public class UsersUserDetailsService implements UserDetailsService {
 
     private final UsersRepository usersRepository;
-    private final String adminEmail;
 
-    public UsersUserDetailsService(
-            UsersRepository usersRepository,
-            @Value("${app.security.admin.email}") String adminEmail) {
+    public UsersUserDetailsService(UsersRepository usersRepository) {
         this.usersRepository = usersRepository;
-        this.adminEmail = adminEmail.trim().toLowerCase(Locale.ROOT);
     }
 
     @Override
@@ -30,8 +23,7 @@ public class UsersUserDetailsService implements UserDetailsService {
         Users user = usersRepository.findByEmailIgnoreCase(username.trim())
                 .orElseThrow(() -> new UsernameNotFoundException("Invalid credentials"));
 
-        boolean isAdmin = Boolean.TRUE.equals(user.getIsAdmin())
-                && user.getEmail().equalsIgnoreCase(adminEmail);
+        boolean isAdmin = Boolean.TRUE.equals(user.getIsAdmin());
         String authority = isAdmin ? "ROLE_ADMIN" : "ROLE_USER";
 
         return User.withUsername(user.getEmail())
