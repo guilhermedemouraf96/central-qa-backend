@@ -10,6 +10,6 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 public class DataApiResponseDTO<T> {
-    private ResponseTransactionStatusDTO response;
+    private ResponseTransactionStatusDTO<?> response;
     private T data;
 }

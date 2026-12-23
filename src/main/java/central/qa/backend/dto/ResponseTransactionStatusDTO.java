@@ -3,7 +3,7 @@ package central.qa.backend.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class ResponseTransactionStatusDTO {
+public class ResponseTransactionStatusDTO<T> {
 
     private boolean status;
 
@@ -14,12 +14,12 @@ public class ResponseTransactionStatusDTO {
         this.status = status;
     }
 
-    private Long id;
+    private T id;
 
-    public Long getId() {
+    public T getId() {
         return id;
     }
-    public void setId(Long id) {
+    public void setId(T id) {
         this.id = id;   
     }
 }

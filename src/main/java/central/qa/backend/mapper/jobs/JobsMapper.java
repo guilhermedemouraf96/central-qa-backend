@@ -29,7 +29,7 @@ public class JobsMapper {
             return null;
         }
 
-        ResponseTransactionStatusDTO statusDTO = new ResponseTransactionStatusDTO();
+        ResponseTransactionStatusDTO<Long> statusDTO = new ResponseTransactionStatusDTO<>();
         statusDTO.setStatus(true);
         statusDTO.setId(jobs.getId());
         ResponseWrapperDTO responseWrapper = new ResponseWrapperDTO();
@@ -50,7 +50,7 @@ public class JobsMapper {
     }
 
     public <T> DataApiResponseDTO<T> toApiResponseDTO(T data) {
-        ResponseTransactionStatusDTO statusDTO = new ResponseTransactionStatusDTO();
+        ResponseTransactionStatusDTO<Long> statusDTO = new ResponseTransactionStatusDTO<>();
         statusDTO.setStatus(true);
         return new DataApiResponseDTO<>(statusDTO, data);
     }

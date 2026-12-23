@@ -69,6 +69,7 @@ public class JobsService {
         jobsRepository.delete(job);
         return jobsMapper.toJobDataResponseDTO(job);
     }
+    
     private void requireAdmin(boolean admin) {
         if (!admin) {
             throw new ForbiddenException("Apenas administradores podem cadastrar ou excluir jobs");

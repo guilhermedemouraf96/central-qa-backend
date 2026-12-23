@@ -35,6 +35,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/jobs/delete/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/auth/users/reset-password").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/auth/users/change-password").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/groups/create").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/groups").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/groups/deactivate/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/groups/activate/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/groups/*").hasRole("ADMIN")
                         .requestMatchers("/actuator/health", "/actuator/health/**",
                                 "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
                                 "/swagger-ui.html", "/swagger-ui/**").permitAll()

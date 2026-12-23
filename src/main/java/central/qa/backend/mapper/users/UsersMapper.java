@@ -39,7 +39,7 @@ public class UsersMapper {
             return null;
         }
 
-        ResponseTransactionStatusDTO statusDTO = new ResponseTransactionStatusDTO();
+        ResponseTransactionStatusDTO<Long> statusDTO = new ResponseTransactionStatusDTO<>();
         statusDTO.setStatus(true);
         statusDTO.setId(users.getId());
         ResponseWrapperDTO responseWrapper = new ResponseWrapperDTO();
@@ -64,7 +64,7 @@ public class UsersMapper {
     }
 
     public <T> DataApiResponseDTO<T> toApiResponseDTO(T data) {
-        ResponseTransactionStatusDTO statusDTO = new ResponseTransactionStatusDTO();
+        ResponseTransactionStatusDTO<Long> statusDTO = new ResponseTransactionStatusDTO<>();
         statusDTO.setStatus(true);
         return new DataApiResponseDTO<>(statusDTO, data);
     }
